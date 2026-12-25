@@ -1,0 +1,10 @@
+# User-local settings (contains Discord Application ID) and runtime state
+rex-rpc/settings.json
+rex-rpc/state/
+settings.json
+state/
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.bak
