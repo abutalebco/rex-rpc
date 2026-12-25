@@ -82,3 +82,7 @@ All actions live under the **Discord RPC** category in Rex (`Cmd+Shift+P` / `Ctr
 ## License
 
 [MIT](LICENSE)
+
+<p align="center">
+  <img src="https://github.com/abutalebco/abutalebco/blob/main/Abutalebco_transparent.png?raw=true" width=500>
+</p>
