@@ -14,6 +14,24 @@ Discord Rich Presence for [Rex](https://www.superlogical.com/rex) — shows your
 
 ---
 
+## Preview
+
+<p align="center">
+  <img src="docs/screenshots/antigravity.png" alt="Using Antigravity" width="32%" />
+  <img src="docs/screenshots/opencode.png" alt="Using OpenCode" width="32%" />
+  <img src="docs/screenshots/copilot.png" alt="Using GitHub Copilot" width="32%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/pi.png" alt="Using Pi" width="32%" />
+  <img src="docs/screenshots/wsl.png" alt="In WSL · Ubuntu" width="32%" />
+  <img src="docs/screenshots/shell.png" alt="In PowerShell" width="32%" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/idle.png" alt="Idle — No open tabs" width="32%" />
+</p>
+
+---
+
 ## Install
 
 Run a single command on **macOS** or **Windows**:

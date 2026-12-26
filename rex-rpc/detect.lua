@@ -439,10 +439,13 @@ local function resolve_folder(proc_info, pwd_url, title, in_wsl)
 
   -- Prefer the most specific non-home project directory if available
   for _, c in ipairs(candidates) do
-    if not util.is_home_dir(c) then
+    local norm = (util.normalize_path(c) or ""):lower()
+    local is_sys32 = in_wsl and (norm:find("windows\\system32$") ~= nil)
+    if not is_sys32 and not util.is_home_dir(c) then
       return util.basename(c)
     end
   end
+  if in_wsl then return nil end
   return "~"
 end
 
