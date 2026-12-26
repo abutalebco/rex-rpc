@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-hygiene:
+    name: Lua Lint & Asset Hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 & Luacheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luacheck
+
+      - name: Run Luacheck static analysis
+        run: luacheck install.lua rex-rpc tests
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: pip install pillow
+
+      - name: Verify brand icon assets & secret hygiene
+        run: python scripts/verify_assets.py
+
+  test:
+    name: Lua 5.1 Tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+
+      - name: Run test suite (Ubuntu)
+        if: runner.os == 'Linux'
+        run: lua5.1 tests/run_tests.lua
+
+      - name: Install LuaJIT / Lua 5.1 runtime (macOS)
+        if: runner.os == 'macOS'
+        run: brew install luajit
+
+      - name: Run test suite (macOS)
+        if: runner.os == 'macOS'
+        run: luajit tests/run_tests.lua
+
+      - name: Install Win64 Lua 5.1 (Windows)
+        if: runner.os == 'Windows'
+        run: C:\msys64\usr\bin\pacman.exe -S --noconfirm mingw-w64-x86_64-lua51
+
+      - name: Run test suite (Windows + WSL tests)
+        if: runner.os == 'Windows'
+        run: C:\msys64\mingw64\bin\lua5.1.exe tests/run_tests.lua

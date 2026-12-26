@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validate & Publish Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1, Luacheck & Python Pillow
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1 luacheck zip
+          python3 -m pip install --upgrade pip pillow
+
+      - name: Run quality gate (Luacheck + Unit Tests + Asset Verifier)
+        run: |
+          luacheck install.lua rex-rpc tests
+          lua5.1 tests/run_tests.lua
+          python3 scripts/verify_assets.py
+
+      - name: Package release archives
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          STAGE="dist/rex-rpc-${TAG}"
+          mkdir -p "${STAGE}"
+          cp -r install.lua LICENSE README.md rex-rpc assets "${STAGE}/"
+          (cd dist && tar -czf "rex-rpc-${TAG}.tar.gz" "rex-rpc-${TAG}")
+          (cd dist && zip -qr "rex-rpc-${TAG}.zip" "rex-rpc-${TAG}")
+          (cd dist && sha256sum "rex-rpc-${TAG}.tar.gz" "rex-rpc-${TAG}.zip" > "SHA256SUMS.txt")
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" \
+              "dist/rex-rpc-${TAG}.tar.gz" \
+              "dist/rex-rpc-${TAG}.zip" \
+              "dist/SHA256SUMS.txt" \
+              --clobber
+          else
+            gh release create "${TAG}" \
+              "dist/rex-rpc-${TAG}.tar.gz" \
+              "dist/rex-rpc-${TAG}.zip" \
+              "dist/SHA256SUMS.txt" \
+              --title "rex-rpc ${TAG}" \
+              --generate-notes
+          fi

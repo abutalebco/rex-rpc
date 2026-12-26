@@ -4,6 +4,10 @@
 
 # rex-rpc
 
+[![CI](https://github.com/abutalebco/rex-rpc/actions/workflows/ci.yml/badge.svg)](https://github.com/abutalebco/rex-rpc/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/abutalebco/rex-rpc?color=5865F2&label=release)](https://github.com/abutalebco/rex-rpc/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
 Discord Rich Presence for [Rex](https://www.superlogical.com/rex) — shows your active tab, AI coding agent, WSL distro, shell, or idle state in real time.
 
 - **Pure Lua, zero binaries** — runs natively through Rex's built-in Lua runtime (`rex do`).
