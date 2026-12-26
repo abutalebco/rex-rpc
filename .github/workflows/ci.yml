@@ -13,7 +13,7 @@ jobs:
     name: Lua Lint & Asset Hygiene
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Lua 5.1 & Luacheck
         run: |
@@ -26,7 +26,7 @@ jobs:
       - name: Run Luacheck static analysis
         run: luacheck install.lua rex-rpc tests
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
 
@@ -44,7 +44,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install Lua 5.1 (Ubuntu)
         if: runner.os == 'Linux'
