@@ -257,7 +257,7 @@ function M:connect()
   self.ready = false
   self.connecting = true
 
-  local argv = nil
+  local argv
   if util.IS_WINDOWS then
     argv = {
       "powershell.exe",

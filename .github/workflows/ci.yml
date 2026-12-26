@@ -66,8 +66,8 @@ jobs:
 
       - name: Install Win64 Lua 5.1 / LuaJIT (Windows)
         if: runner.os == 'Windows'
-        run: C:\msys64\usr\bin\pacman.exe -Sy --noconfirm mingw-w64-x86_64-luajit
+        run: C:\msys64\usr\bin\pacman.exe -Sy --noconfirm mingw-w64-ucrt-x86_64-luajit
 
       - name: Run test suite (Windows + WSL tests)
         if: runner.os == 'Windows'
-        run: C:\msys64\mingw64\bin\luajit.exe tests/run_tests.lua
+        run: C:\msys64\ucrt64\bin\luajit.exe tests/run_tests.lua

@@ -161,7 +161,7 @@ end
 
 local local_src = detect_local_source_dir()
 for _, name in ipairs(FILES) do
-  local content = nil
+  local content
   if local_src then
     content = assert(read_file(join(local_src, name)), "Missing local file: " .. name)
   else

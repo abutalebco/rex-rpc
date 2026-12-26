@@ -210,15 +210,15 @@ local function run_interactive_settings_menu()
     if not choice or choice == "done" then
       break
     elseif choice == "show_folder" then
-      local next_val = not (settings.show_folder ~= false)
+      local next_val = (settings.show_folder == false)
       util.save_settings({ show_folder = next_val })
       M.start_daemon(false)
     elseif choice == "show_tab_count" then
-      local next_val = not (settings.show_tab_count ~= false)
+      local next_val = (settings.show_tab_count == false)
       util.save_settings({ show_tab_count = next_val })
       M.start_daemon(false)
     elseif choice == "enabled" then
-      local next_val = not (settings.enabled ~= false)
+      local next_val = (settings.enabled == false)
       util.save_settings({ enabled = next_val })
       if next_val then
         M.start_daemon(false)
@@ -331,7 +331,7 @@ rex.action({
   keywords = "discord rpc privacy folder directory cwd toggle",
   run = function()
     local settings = util.load_settings()
-    local next_val = not (settings.show_folder ~= false)
+    local next_val = (settings.show_folder == false)
     util.save_settings({ show_folder = next_val })
     M.start_daemon(false)
     return {
@@ -349,7 +349,7 @@ rex.action({
   keywords = "discord rpc toggle enable disable pause",
   run = function()
     local settings = util.load_settings()
-    local next_val = not (settings.enabled ~= false)
+    local next_val = (settings.enabled == false)
     util.save_settings({ enabled = next_val })
     if next_val then
       M.start_daemon(false)
