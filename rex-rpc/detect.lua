@@ -409,7 +409,6 @@ end
 
 local function resolve_folder(proc_info, pwd_url, title, in_wsl)
   if in_wsl then
-    -- Prefer OSC 7 pwd reported from inside WSL or user@host:path title
     if pwd_url and pwd_url ~= "" then
       return util.basename(pwd_url)
     end
@@ -417,22 +416,34 @@ local function resolve_folder(proc_info, pwd_url, title, in_wsl)
     if from_title then return from_title end
   end
 
-  local cwd = nil
-  if proc_info then
-    if proc_info.foreground and proc_info.foreground.cwd and proc_info.foreground.cwd ~= "" then
-      cwd = proc_info.foreground.cwd
-    elseif pwd_url and pwd_url ~= "" then
-      cwd = pwd_url
-    elseif proc_info.child and proc_info.child.cwd and proc_info.child.cwd ~= "" then
-      cwd = proc_info.child.cwd
+  local candidates = {}
+  if proc_info and proc_info.foreground and proc_info.foreground.cwd and proc_info.foreground.cwd ~= "" then
+    candidates[#candidates + 1] = proc_info.foreground.cwd
+  end
+  if pwd_url and pwd_url ~= "" then
+    candidates[#candidates + 1] = pwd_url
+  end
+  if proc_info and proc_info.ancestors then
+    for i = #proc_info.ancestors, 1, -1 do
+      local acwd = proc_info.ancestors[i].cwd
+      if acwd and acwd ~= "" then
+        candidates[#candidates + 1] = acwd
+      end
     end
-  elseif pwd_url and pwd_url ~= "" then
-    cwd = pwd_url
+  end
+  if proc_info and proc_info.child and proc_info.child.cwd and proc_info.child.cwd ~= "" then
+    candidates[#candidates + 1] = proc_info.child.cwd
   end
 
-  if not cwd or cwd == "" then return nil end
-  if util.is_home_dir(cwd) then return "~" end
-  return util.basename(cwd)
+  if #candidates == 0 then return nil end
+
+  -- Prefer the most specific non-home project directory if available
+  for _, c in ipairs(candidates) do
+    if not util.is_home_dir(c) then
+      return util.basename(c)
+    end
+  end
+  return "~"
 end
 
 local function asset_url(settings, size_dir, key)
@@ -444,9 +455,10 @@ local function asset_url(settings, size_dir, key)
   return base .. "/" .. size_dir .. "/" .. key .. ".png"
 end
 
-local function build_state_line(parts)
+local function build_state_line(...)
   local clean = {}
-  for _, p in ipairs(parts) do
+  for i = 1, select("#", ...) do
+    local p = select(i, ...)
     if p and p ~= "" then
       clean[#clean + 1] = p
     end
@@ -456,6 +468,19 @@ local function build_state_line(parts)
   if #s < 2 then s = s .. " " end
   if #s > 128 then s = s:sub(1, 125) .. "..." end
   return s
+end
+
+local function match_agent_from_program_status(pstatus, agents)
+  if not pstatus or type(pstatus.records) ~= "table" then return nil end
+  for i = #pstatus.records, 1, -1 do
+    local rec = pstatus.records[i]
+    local app = strip_exe(rec.effective_app or rec.app or "")
+    if app ~= "" then
+      local a = match_agent_by_bin(app, agents) or match_agent_by_path_or_cmdline(app, agents)
+      if a then return a, rec.state end
+    end
+  end
+  return nil, nil
 end
 
 function M.build_idle_presence(settings)
@@ -470,6 +495,18 @@ function M.build_idle_presence(settings)
     small_image = nil,
     small_text = nil,
   }
+end
+
+local function call_terminal_method(session_id, block_id, short_method)
+  local ok, res = pcall(rex.call, "block.method", {
+    session_id = session_id,
+    block_id = block_id,
+    method = short_method,
+  })
+  if ok and type(res) == "table" then
+    return res
+  end
+  return nil
 end
 
 function M.detect_block(block, tab_ctx, settings)
@@ -499,7 +536,7 @@ function M.detect_block(block, tab_ctx, settings)
       kind = "rex_block",
       label = details,
       details = details,
-      state = build_state_line({ tab_part }),
+      state = build_state_line(tab_part),
       large_image = asset_url(settings, "large", "rex"),
       large_text = "Rex Terminal",
       small_image = nil,
@@ -510,39 +547,13 @@ function M.detect_block(block, tab_ctx, settings)
   local session_id = tab_ctx.session_id
   local block_id = block.block_id
 
-  local proc_info = nil
-  local title_text = nil
-  local pwd_url = nil
+  local proc_info = call_terminal_method(session_id, block_id, "process")
+  local title_res = call_terminal_method(session_id, block_id, "title")
+  local pwd_res = call_terminal_method(session_id, block_id, "pwd")
+  local pstatus_res = call_terminal_method(session_id, block_id, "program_status")
 
-  local ok_p, res_p = pcall(rex.call, "block.method", {
-    session_id = session_id,
-    block_id = block_id,
-    method = "com.superlogical.terminal.process",
-    args = {},
-  })
-  if ok_p and type(res_p) == "table" then
-    proc_info = res_p
-  end
-
-  local ok_t, res_t = pcall(rex.call, "block.method", {
-    session_id = session_id,
-    block_id = block_id,
-    method = "com.superlogical.terminal.title",
-    args = {},
-  })
-  if ok_t and type(res_t) == "table" then
-    title_text = res_t.title
-  end
-
-  local ok_d, res_d = pcall(rex.call, "block.method", {
-    session_id = session_id,
-    block_id = block_id,
-    method = "com.superlogical.terminal.pwd",
-    args = {},
-  })
-  if ok_d and type(res_d) == "table" then
-    pwd_url = res_d.pwd
-  end
+  local title_text = title_res and title_res.title or nil
+  local pwd_url = pwd_res and pwd_res.pwd or nil
 
   local agents = all_agents(settings)
   local in_wsl, wsl_distro, wsl_cmdline = detect_wsl(proc_info)
@@ -554,8 +565,8 @@ function M.detect_block(block, tab_ctx, settings)
 
   -- 1. Check WSL state on Windows
   if in_wsl then
-    -- Check if an AI agent is running inside WSL (via OSC title or wsl command line)
-    local wsl_agent = match_agent_by_title(title_text, agents)
+    local wsl_agent = match_agent_from_program_status(pstatus_res, agents)
+      or match_agent_by_title(title_text, agents)
       or match_agent_by_path_or_cmdline(wsl_cmdline, agents)
 
     if wsl_agent then
@@ -568,7 +579,7 @@ function M.detect_block(block, tab_ctx, settings)
         agent_key = wsl_agent.key,
         label = wsl_agent.label,
         details = "Using " .. wsl_agent.label,
-        state = build_state_line({ "WSL", folder_part, tab_part }),
+        state = build_state_line("WSL", folder_part, tab_part),
         large_image = asset_url(settings, "large", wsl_agent.icon),
         large_text = wsl_agent.label,
         small_image = asset_url(settings, "small", "wsl"),
@@ -585,7 +596,7 @@ function M.detect_block(block, tab_ctx, settings)
       wsl_distro = wsl_distro,
       label = details,
       details = details,
-      state = build_state_line({ folder_part, tab_part }),
+      state = build_state_line(folder_part, tab_part),
       large_image = asset_url(settings, "large", "wsl"),
       large_text = large_text,
       small_image = asset_url(settings, "small", "rex"),
@@ -593,30 +604,34 @@ function M.detect_block(block, tab_ctx, settings)
     }
   end
 
-  -- 2. Check foreground process / title / wrapper command line for AI agents
+  -- 2. Check program_status, foreground process, script field, title, wrapper cmdline, and ancestors
   local fg = proc_info and (proc_info.foreground or proc_info.child) or nil
   local fg_bin = fg and strip_exe(fg.name) or ""
-  local fg_path = fg and ((fg.path or "") .. " " .. (fg.argv0 or "")) or ""
+  local fg_combined = fg
+    and table.concat({ fg.path or "", fg.invoked_path or "", fg.argv0 or "", fg.script or "" }, " ")
+    or ""
 
-  local agent = match_agent_by_bin(fg_bin, agents)
+  local agent = match_agent_from_program_status(pstatus_res, agents)
   if not agent then
-    agent = match_agent_by_path_or_cmdline(fg_path, agents)
+    agent = match_agent_by_bin(fg_bin, agents)
+  end
+  if not agent then
+    agent = match_agent_by_path_or_cmdline(fg_combined, agents)
   end
   if not agent then
     agent = match_agent_by_title(title_text, agents)
   end
-  if not agent and fg and RUNTIMES[fg_bin] then
+  if not agent and fg and RUNTIMES[fg_bin] and (not fg.script or fg.script == "") then
     local cmdline = get_process_cmdline(fg.pid)
     agent = match_agent_by_path_or_cmdline(cmdline, agents)
   end
-  -- Also check ancestors if a subshell/tool was spawned by an agent!
   if not agent and proc_info and proc_info.ancestors then
     for i = #proc_info.ancestors, 1, -1 do
       local anc = proc_info.ancestors[i]
       local abin = strip_exe(anc.name)
-      agent = match_agent_by_bin(abin, agents)
-        or match_agent_by_path_or_cmdline((anc.path or "") .. " " .. (anc.argv0 or ""), agents)
-      if not agent and RUNTIMES[abin] then
+      local acombined = table.concat({ anc.path or "", anc.argv0 or "", anc.script or "" }, " ")
+      agent = match_agent_by_bin(abin, agents) or match_agent_by_path_or_cmdline(acombined, agents)
+      if not agent and RUNTIMES[abin] and (not anc.script or anc.script == "") then
         agent = match_agent_by_path_or_cmdline(get_process_cmdline(anc.pid), agents)
       end
       if agent then break end
@@ -636,7 +651,7 @@ function M.detect_block(block, tab_ctx, settings)
       agent_key = agent.key,
       label = agent.label,
       details = "Using " .. agent.label,
-      state = build_state_line({ folder_part, tab_part }),
+      state = build_state_line(folder_part, tab_part),
       large_image = asset_url(settings, "large", agent.icon),
       large_text = agent.label,
       small_image = asset_url(settings, "small", "rex"),
@@ -652,7 +667,7 @@ function M.detect_block(block, tab_ctx, settings)
       kind = "tool",
       label = tool_label,
       details = "In " .. tool_label,
-      state = build_state_line({ folder_part, tab_part }),
+      state = build_state_line(folder_part, tab_part),
       large_image = asset_url(settings, "large", "rex"),
       large_text = "Rex Terminal",
       small_image = asset_url(settings, "small", "terminal"),
@@ -672,7 +687,7 @@ function M.detect_block(block, tab_ctx, settings)
     kind = "shell",
     label = shell_label,
     details = "In " .. shell_label,
-    state = build_state_line({ folder_part, tab_part }),
+    state = build_state_line(folder_part, tab_part),
     large_image = asset_url(settings, "large", "rex"),
     large_text = "Rex Terminal",
     small_image = asset_url(settings, "small", "terminal"),

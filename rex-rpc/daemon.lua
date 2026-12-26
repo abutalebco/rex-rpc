@@ -315,9 +315,12 @@ local function refresh(force)
 
   last_presence_summary = {
     kind = presence.kind,
+    agent_key = presence.agent_key,
     label = presence.label,
     details = presence.details,
     state = presence.state,
+    large_image = presence.large_image,
+    small_image = presence.small_image,
     in_wsl = presence.in_wsl or false,
     wsl_distro = presence.wsl_distro,
     started_at = state_started_at,
@@ -335,7 +338,7 @@ local function schedule_refresh(delay)
   if debounce_timer and debounce_timer:active() then
     return
   end
-  debounce_timer = rex.after(delay or 0.15, function()
+  debounce_timer = rex.after(delay or 0.10, function()
     debounce_timer = nil
     refresh(false)
   end)
@@ -372,13 +375,13 @@ local SESSION_SWITCH_EVENTS = {
   "session_view_changed",
   "block_created",
   "block_closed",
+  "block_owner_changed",
 }
 
 for _, ev_name in ipairs(SESSION_SWITCH_EVENTS) do
   rex.on(ev_name, function(ctx, ev)
     local sid = (ev and ev.session_id) or (ctx and ctx.session_id)
     if sid then
-      -- Switch tracked session only if an app client is attached to it (or no current session)
       local app_clients = inspect_clients_and_pid()
       local attached = (#app_clients == 0)
       for _, c in ipairs(app_clients) do
@@ -395,7 +398,7 @@ for _, ev_name in ipairs(SESSION_SWITCH_EVENTS) do
         current_session_id = sid
       end
     end
-    schedule_refresh(0.12)
+    schedule_refresh(0.08)
   end)
 end
 
@@ -412,7 +415,7 @@ for _, ev_name in ipairs(TERMINAL_EVENTS) do
   rex.on(ev_name, function(ctx, ev)
     local sid = (ev and ev.session_id) or (ctx and ctx.session_id)
     if not current_session_id or sid == current_session_id then
-      schedule_refresh(0.15)
+      schedule_refresh(0.10)
     end
   end)
 end
@@ -432,12 +435,12 @@ for _, ev_name in ipairs(SERVER_EVENTS) do
     if ev_name == "session_destroyed" and ev and ev.session_id == current_session_id then
       current_session_id = nil
     end
-    schedule_refresh(0.15)
+    schedule_refresh(0.10)
   end)
 end
 
 -- Periodic heartbeat, settings hot-reload, Discord reconnect, and process poll
-rex.every(3, function()
+rex.every(2, function()
   local alive = check_lock_ownership()
   if not alive then
     rpc:clear_activity(1000)

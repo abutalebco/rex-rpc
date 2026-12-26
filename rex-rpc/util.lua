@@ -277,8 +277,8 @@ function M.mask_app_id(app_id)
     return "Not set"
   end
   local s = tostring(app_id):match("^%s*(.-)%s*$")
-  if #s <= 4 then return "••••" end
-  return "••••••••" .. s:sub(-4)
+  if #s <= 4 then return "****" end
+  return "********" .. s:sub(-4)
 end
 
 function M.is_valid_app_id(app_id)
