@@ -18,7 +18,10 @@ jobs:
       - name: Install Lua 5.1 & Luacheck
         run: |
           sudo apt-get update
-          sudo apt-get install -y lua5.1 luacheck
+          sudo apt-get install -y lua5.1 lua-check || (
+            sudo apt-get install -y lua5.1 liblua5.1-0-dev luarocks
+            sudo luarocks install luacheck
+          )
 
       - name: Run Luacheck static analysis
         run: luacheck install.lua rex-rpc tests
@@ -61,10 +64,10 @@ jobs:
         if: runner.os == 'macOS'
         run: luajit tests/run_tests.lua
 
-      - name: Install Win64 Lua 5.1 (Windows)
+      - name: Install Win64 Lua 5.1 / LuaJIT (Windows)
         if: runner.os == 'Windows'
-        run: C:\msys64\usr\bin\pacman.exe -S --noconfirm mingw-w64-x86_64-lua51
+        run: C:\msys64\usr\bin\pacman.exe -Sy --noconfirm mingw-w64-x86_64-luajit
 
       - name: Run test suite (Windows + WSL tests)
         if: runner.os == 'Windows'
-        run: C:\msys64\mingw64\bin\lua5.1.exe tests/run_tests.lua
+        run: C:\msys64\mingw64\bin\luajit.exe tests/run_tests.lua
